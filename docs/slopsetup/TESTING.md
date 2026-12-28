@@ -1,6 +1,6 @@
 # slopsetup tests
 
-Shared rules, deadlines and quality gates: [TESTING.md](../TESTING.md).
+Shared rules, deadlines and quality gates: [TESTING.md](https://github.com/Slopinux/slopinux/blob/main/docs/TESTING.md).
 
 - `make slopsetup-test` (part of `make check`) — the program may never run on the build host,
   so this runs its source with every function that would change the system replaced by one that
@@ -15,16 +15,16 @@ Shared rules, deadlines and quality gates: [TESTING.md](../TESTING.md).
   cannot be written, and a process ID other than 1. In every failure the machine must be powered
   off and `/init` must stay.
   What the user types for `passwd` must not be read by this program.
-- In its own repository `make run-tests` boots the program twice in QEMU:
+- `make run-tests` boots the program twice in QEMU:
   `boot-test-slopsetup` has only the program, as `/init`, which gives up without `/etc/passwd` and powers off, and
   `boot-test-slopsetup-refused` runs `tests/slopsetup/boot.sl`: root starts the
   program in a running Slopinux and it does nothing.
-  Here `make run-test-sdk` runs both.
+  In Slopinux/slopinux `make run-test-sdk` runs both too.
 
 ## Suites that stay in Slopinux/slopinux
 
 They boot whole images with programs of many components, and need SlopBoot and the media tools
-([stage10](../stage10/TESTING.md)):
+([stage10](https://github.com/Slopinux/slopinux/blob/main/docs/stage10/TESTING.md)):
 
 - `run-test-stage10` installs a system and boots the disk three times: the setup after mismatched
   passwords, both logins, the next boot. It is the only test of this program with the real
