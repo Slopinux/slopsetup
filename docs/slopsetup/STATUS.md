@@ -25,6 +25,8 @@ None recorded besides *Known problems* above.
 
 ## Next tasks
 
-1. Move to its own repository ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component), D-264). The
-   files are ready; the first release there is 0.1.0. `core` has 0.1.0 under the old name, `stage10-firstboot`
-   (D-279). Nobody has created the repository yet.
+1. The first release from this repository, 0.1.0. An owner sets the tag, signs the package and publishes it in
+   `dev` and then in `core`, which has the same program under its old name, `stage10-firstboot` (D-279). The
+   first image locks need the new name there.
+2. In Slopinux/slopinux, take the program from its package, and then remove the copy there
+   ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component)).

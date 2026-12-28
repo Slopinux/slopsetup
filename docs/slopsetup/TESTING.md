@@ -15,11 +15,11 @@ Shared rules, deadlines and quality gates: [TESTING.md](https://github.com/Slopi
   cannot be written, and a process ID other than 1. In every failure the machine must be powered
   off and `/init` must stay.
   What the user types for `passwd` must not be read by this program.
-- In its own repository `make run-tests` boots the program twice in QEMU:
+- `make run-tests` boots the program twice in QEMU:
   `boot-test-slopsetup` has only the program, as `/init`, which gives up without `/etc/passwd` and powers off, and
   `boot-test-slopsetup-refused` runs `tests/slopsetup/boot.sl`: root starts the
   program in a running Slopinux and it does nothing.
-  Here `make run-test-sdk` runs both.
+  In Slopinux/slopinux `make run-test-sdk` runs both too.
 
 ## Suites that stay in Slopinux/slopinux
 
