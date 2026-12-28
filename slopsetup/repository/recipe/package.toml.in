@@ -1,7 +1,7 @@
-# The stage10-firstboot package and its recipe. release.py fills in the version and the SHA-256 of
+# The slopsetup package and its recipe. release.py fills in the version and the SHA-256 of
 # the source archive.
 [package]
-name = "stage10-firstboot"
+name = "slopsetup"
 version = "@VERSION@"
 description = "First boot setup of an installed system"
 license = "MIT"
@@ -14,7 +14,7 @@ build = ["slopcc@>=0.1.2,<0.2.0"]
 optional = []
 
 [source]
-file = "stage10-firstboot-@VERSION@.tar.gz"
+file = "slopsetup-@VERSION@.tar.gz"
 sha256 = "@SHA256@"
 
 [build]

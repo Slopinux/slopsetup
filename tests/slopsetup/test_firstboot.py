@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The input checks and the order of the steps of stage10-firstboot, on the host.
+"""The input checks and the order of the steps of slopsetup, on the host.
 
-The program itself is /init of an installed disk and never runs here. stage10-firstboot-steps is
+The program itself is /init of an installed disk and never runs here. slopsetup-steps is
 its source with every function that changes the system replaced by one that prints its name
 (steps.c). Before it runs, its object file must not use any other function than those
 below, nor call the kernel itself.
@@ -30,7 +30,7 @@ def check(ok, what):
     global checks
     checks += 1
     if not ok:
-        sys.exit(f"stage10-firstboot-test: FAIL: {what}")
+        sys.exit(f"slopsetup-test: FAIL: {what}")
 
 
 def reaches(path):
@@ -136,7 +136,7 @@ def main():
 
     found = run(b"alice\n", pid=7)
     check(found == (1, [], "", b"alice\n"), f"not as PID 1: {found}")
-    print(f"stage10-firstboot-test: PASS ({checks} checks)")
+    print(f"slopsetup-test: PASS ({checks} checks)")
 
 
 if __name__ == "__main__":

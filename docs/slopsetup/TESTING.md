@@ -1,10 +1,10 @@
-# stage10-firstboot tests
+# slopsetup tests
 
 Shared rules, deadlines and quality gates: [TESTING.md](../TESTING.md).
 
-- `make stage10-firstboot-test` (part of `make check`) — the program may never run on the build host,
+- `make slopsetup-test` (part of `make check`) — the program may never run on the build host,
   so this runs its source with every function that would change the system replaced by one that
-  prints its name (`tests/stage10-firstboot/steps.c`). `fork`, `waitpid` and the reading of standard
+  prints its name (`tests/slopsetup/steps.c`). `fork`, `waitpid` and the reading of standard
   input are the real ones. Before it starts, its object file must not use any other function of the
   C library than a short list of harmless ones, nor have a `syscall`, `sysenter` or `int $0x80` of its
   own, so a new system call in the program cannot reach the host unless it is hidden from `objdump` on
@@ -16,8 +16,8 @@ Shared rules, deadlines and quality gates: [TESTING.md](../TESTING.md).
   off and `/init` must stay.
   What the user types for `passwd` must not be read by this program.
 - In its own repository `make run-tests` boots the program twice in QEMU:
-  `boot-test-stage10-firstboot` has only the program, as `/init`, which gives up without `/etc/passwd` and powers off, and
-  `boot-test-stage10-firstboot-refused` runs `tests/stage10-firstboot/boot.sl`: root starts the
+  `boot-test-slopsetup` has only the program, as `/init`, which gives up without `/etc/passwd` and powers off, and
+  `boot-test-slopsetup-refused` runs `tests/slopsetup/boot.sl`: root starts the
   program in a running Slopinux and it does nothing.
   Here `make run-test-sdk` runs both.
 

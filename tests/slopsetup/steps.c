@@ -1,10 +1,10 @@
 /*
- * stage10-firstboot without its effects, for test_firstboot.py: the program's own source, with
+ * slopsetup without its effects, for test_firstboot.py: the program's own source, with
  * every function that would change the system replaced by one that only prints its name. So it is
  * safe on the build host. fork, waitpid and read from standard input are the real ones, unless one
  * of them is to fail.
  *
- * usage: stage10-firstboot-steps PID USER [FAILING]
+ * usage: slopsetup-steps PID USER [FAILING]
  *   PID      1, or something else to run it as another process
  *   USER     the account with the user ID 1000, `none`, or `broken` for an unreadable database
  *   FAILING  the printed step that fails; `killed`, `missing`, `no fork` or `no waitpid` and a
@@ -174,7 +174,7 @@ static unsigned int test_sleep(unsigned int seconds)
 #define rename test_rename
 #define slop_reboot test_reboot
 #define sleep test_sleep
-#include "../../stage10-firstboot/firstboot.c"
+#include "../../slopsetup/firstboot.c"
 #undef main
 
 int main(int argc, char *argv[])
