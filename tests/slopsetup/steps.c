@@ -6,8 +6,10 @@
  *
  * usage: slopsetup-steps PID USER [FAILING]
  *   PID      1, or something else to run it as another process
- *   USER     the account with the user ID 1000, `none`, or `broken` for an unreadable database
- *   FAILING  the printed step that fails; `killed`, `missing`, `no fork` or `no waitpid` and a
+ *   USER     the account with the user ID 1000, `none`, `broken` for an unreadable database, or
+ *            `later` for alice, who is there only after the first look
+ *   FAILING  the printed step that fails, or `once` and a command that fails the first time only;
+ *            `killed`, `missing`, `no fork` or `no waitpid` and a
  *            command, for how it goes wrong; `read` for an error at the end of the input; or
  *            `message` and how the text begins that cannot be written
  */
@@ -27,7 +29,7 @@ static const char *failing = "";
 /* Prints a step. One write, so that the order is right in all processes. Returns whether it fails. */
 static int step(const char *const words[])
 {
-    char line[256];
+    char line[400];
     size_t length = 0;
 
     for (size_t i = 0; words[i]; ++i) {
@@ -55,17 +57,18 @@ static pid_t test_getpid(void)
 static struct passwd *test_getpwuid(uid_t uid)
 {
     static struct passwd found;
-    static char name[64];
+    static char name[300];
+    static int looks;
 
     if (uid != 1000 || strcmp(user, "broken") == 0) {
         errno = EIO;
         return NULL;
     }
-    if (strcmp(user, "none") == 0)
+    if (strcmp(user, "none") == 0 || (strcmp(user, "later") == 0 && looks++ == 0))
         return NULL;
     if (strlen(user) >= sizeof name)
         _exit(99);
-    strcpy(name, user);
+    strcpy(name, strcmp(user, "later") == 0 ? "alice" : user);
     found.pw_name = name;
     return &found;
 }
@@ -73,7 +76,7 @@ static struct passwd *test_getpwuid(uid_t uid)
 /* Whether FAILING is `how` and then this command. */
 static int goes_wrong(const char *how, const char *const words[])
 {
-    char line[256];
+    char line[400];
     size_t length = 0;
 
     if (strncmp(failing, how, strlen(how)) || failing[strlen(how)] != ' ')
@@ -91,8 +94,14 @@ static int goes_wrong(const char *how, const char *const words[])
 
 static char *const *command;    /* what `run` starts now */
 
+static int fails_once;          /* whether that is the first time of a `once` command */
+
 static pid_t test_fork(void)
 {
+    static int failed_before;
+
+    fails_once = !failed_before && goes_wrong("once", (const char *const *)command);
+    failed_before |= fails_once;
     return goes_wrong("no fork", (const char *const *)command) ? -1 : fork();
 }
 
@@ -134,7 +143,7 @@ static int test_execve(const char *path, char *const args[], char *const environ
         return -1;
     if (goes_wrong("killed", (const char *const *)args))
         __builtin_trap();
-    _exit(fails);
+    _exit(fails || fails_once);
 }
 
 static void test_sync(void)
