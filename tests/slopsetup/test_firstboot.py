@@ -23,6 +23,9 @@ HARMLESS = {"__errno_location", "_exit", "fork", "memcpy", "read", "stderr", "st
 KERNEL = re.compile(r"\b(?:syscall|sysenter)\b|\bint +\$0x80")
 FAILED = "Setup failed. Powering off; retry on next boot.\n"
 OFF = ["sync", "power off"]
+QUESTION = "Slopinux setup - new username: "
+RULE = "Your user name can have letters, digits, '.', '_' and '-', but no '.' or '-' at the start.\n"
+NO_ANSWER = "Setup cannot go on: there was no answer\n"
 checks = 0
 
 
@@ -70,9 +73,11 @@ def run(text, user="none", failing="", pid=1):
         typed.seek(0)
         result = subprocess.run([STEPS, str(pid), user, failing],
                                 stdin=typed,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, timeout=60)
+        # Not splitlines(), which also splits at a carriage return in a name.
+        steps = result.stdout.decode().split("\n")[:-1]
         # The program shares the file's position.
-        return result.returncode, result.stdout.splitlines(), result.stderr, typed.read()
+        return result.returncode, steps, result.stderr.decode(), typed.read()
 
 
 def main():
@@ -85,51 +90,82 @@ def main():
         return [*([f"/bin/slopuser add {name}"] if new else []), f"/bin/passwd {name}",
                 "/bin/passwd root", "sync", "rename /bin/slopinit /init", "sync", "/init"]
 
-    for name in ("a", "alice", "a_9", "a0z", "z" * 32):
+    # slopuser has the rule for names, so every name reaches it, unchanged and as one argument.
+    for name in ("a", "alice", "a_9", "z" * 32, "Alice", "john-doe", "a.b", "1a", "_a", "-r", ".a", "a b",
+                 " a", "a:0", "../a", "a\r", "z" * 256):
         found = run(f"{name}\nsecret\n".encode())
         check(found[:2] == (0, steps(name)) and FAILED not in found[2], f"{name}: {found}")
+        check(found[2].count(QUESTION) == 1 and RULE in found[2], f"{name}: the question: {found}")
         check(found[3] == b"secret\n", f"{name}: input for passwd was read: {found}")
     # An account of an earlier try is used again, and nothing is asked.
-    for name in ("alice", "z" * 32):
+    for name in ("alice", "z" * 32, "Alice", "z" * 256):
         found = run(b"bob\n", name)
         check(found[:2] == (0, steps(name, new=False)) and "username" not in found[2]
               and found[3] == b"bob\n", f"existing {name}: {found}")
     # Nothing more is there after the name, or it cannot be read.
-    for failing in ("", "read"):
-        found = run(b"alice", failing=failing)
-        check(found[:2] == (0, OFF) and found[2].endswith(FAILED), f"no line end {failing}: {found}")
+    for text in (b"", b"alice", b"\n", b"\nalice"):
+        for failing in ("", "read"):
+            found = run(text, failing=failing)
+            check(found[:2] == (0, OFF) and found[2].endswith(NO_ANSWER + FAILED),
+                  f"no line end {text} {failing}: {found}")
 
-    refused = (b"", b"\n", b"alice", b"Alice\n", b"aLice\n", b"1a\n", b"_a\n", b"a-b\n", b"a b\n",
-               b" a\n", b"a:0\n", b"a/b\n", b"../a\n", b"-r\n", b"a\r\n", b"a\0b\n", b"\xc4\x85\n",
-               b"z" * 33 + b"\n",
-               b"`\n", b"{\n", b"a`\n", b"a{\n")  # beside a and z
-    for text in refused:
-        found = run(text)
-        check(found[:2] == (0, OFF) and found[2].endswith(FAILED), f"{text}: {found}")
-    for user in ("broken", "z" * 33):
+    # A name that slopuser cannot be asked for: the setup says so and asks again.
+    for text, answer in ((b"\n", "The name is empty.\n"), (b"a\0b\n", "This name cannot be used.\n"),
+                         (b"\0\n", "This name cannot be used.\n"),
+                         (b"z" * 257 + b"\n", "This name cannot be used.\n"),
+                         (b"z" * 5000 + b"\n", "This name cannot be used.\n")):
+        found = run(text + b"alice\nsecret\n")
+        check(found[:2] == (0, steps("alice")) and found[2].count(answer) == 1
+              and found[2].count(QUESTION) == 2 and found[3] == b"secret\n", f"{text[:9]}: {found}")
+    # slopuser refuses the name: the setup asks again, and does not set a password before.
+    found = run(b"root\nbob\nsecret\n", failing="/bin/slopuser add root")
+    check(found[:2] == (0, ["/bin/slopuser add root", *steps("bob")])
+          and "Choose another name.\n" in found[2] and found[2].count(QUESTION) == 2
+          and found[3] == b"secret\n", f"a refused name: {found}")
+    # slopuser failed, but the account is there: another one must not be made.
+    found = run(b"alice\nbob\n", "later", "/bin/slopuser add alice")
+    check(found[:2] == (0, steps("alice")) and found[2].count(QUESTION) == 1
+          and found[3] == b"bob\n", f"an account in spite of an error: {found}")
+    # Two different passwords, or one that is refused: the same question comes again after Enter.
+    for name in ("alice", "root"):
+        done, again = steps("alice"), f"/bin/passwd {name}"
+        done.insert(done.index(again), again)
+        for enter in (b"\n", b"what?\n"):
+            found = run(b"alice\n" + enter + b"secret\n", failing=f"once {again}")
+            check(found[:2] == (0, done) and found[2].count(f"Set password for {name}\n") == 2
+                  and found[2].count("Press Enter to try again: ") == 1 and FAILED not in found[2]
+                  and found[3] == b"secret\n", f"{again} refuses once: {found}")
+    for user, why in (("broken", "the list of accounts cannot be read"),
+                      ("z" * 257, "the name of user 1000 is too long")):
         found = run(b"alice\n", user)
-        check(found[:2] == (0, OFF) and found[2].endswith(FAILED), f"account {user}: {found}")
+        check(found[:2] == (0, OFF) and found[2].endswith(f"Setup cannot go on: {why}\n{FAILED}"),
+              f"account {user}: {found}")
 
-    # A step that fails is the last one: slopinit becomes /init only after both passwords.
+    # A step that fails for good is the last one: slopinit becomes /init only after both passwords.
+    # The commands are refused here, and then there is no more input.
     done = steps("alice")
     for number, failing in enumerate(done):
         if failing != "sync":
             found = run(b"alice\n", failing=failing)
-            check(found[:2] == (0, done[:number + 1] + OFF) and found[2].endswith(FAILED),
+            why = {"rename /bin/slopinit /init": "Setup cannot go on: /bin/slopinit cannot become /init\n",
+                   "/init": "Setup cannot go on: /init did not start\n"}.get(failing, NO_ANSWER)
+            check(found[:2] == (0, done[:number + 1] + OFF) and found[2].endswith(why + FAILED),
                   f"{failing} fails: {found}")
     for number, program in enumerate(done[:3]):
         # It is killed by a signal, is not there, cannot be started or is lost.
         for how, steps_done in (("killed", number + 1), ("missing", number + 1), ("no fork", number),
                                 ("no waitpid", number + 1)):
-            found = run(b"alice\n", failing=f"{how} {program}")
-            check(found[:2] == (0, done[:steps_done] + OFF) and found[2].endswith(FAILED),
+            found = run(b"alice\n\n\n", failing=f"{how} {program}")
+            why = f"Setup cannot go on: {program.split()[0]} did not run\n"
+            check(found[:2] == (0, done[:steps_done] + OFF) and found[2].endswith(why + FAILED),
                   f"{how} {program}: {found}")
     # A question or message that cannot be written stops everything after it.
-    for message, before in (("Slopinux setup", 0), ("Set password for %s", 1),
-                            ("Set password for root", 2)):
+    for message, before in ((RULE, 0), ("Set password for %s", 1)):
         found = run(b"alice\n", failing=f"message {message}")
         check(found[:2] == (0, done[:before] + OFF) and found[2].endswith(FAILED),
               f"no message '{message}': {found}")
+    found = run(b"\nalice\n", failing="message %s\n")
+    check(found[:2] == (0, OFF) and found[2].endswith(FAILED), f"no message about the empty name: {found}")
     found = run(b"", failing="power off")
     check(found[:2] == (0, [*OFF, "sleep"]) and found[2].endswith(f"{FAILED}Poweroff failed\n"),
           f"no power off: {found}")

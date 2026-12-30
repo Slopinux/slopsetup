@@ -7,6 +7,14 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+/* Says why the setup cannot go on. */
+static int failed(const char *why)
+{
+    (void)fprintf(stderr, "Setup cannot go on: %s\n", why);
+    return -1;
+}
+
+/* 0: the program did it. 1: it refused, and has said why. -1: it did not run, or not to its end. */
 static int run(char *const args[])
 {
     int status;
@@ -17,48 +25,97 @@ static int run(char *const args[])
         execve(args[0], args, (char *[]){NULL});
         _exit(127);
     }
-    return waitpid(pid, &status, 0) == pid && WIFEXITED(status)
-        && WEXITSTATUS(status) == 0 ? 0 : -1;
+    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status) || WEXITSTATUS(status) == 127)
+        return -1;
+    return WEXITSTATUS(status) != 0;
+}
+
+/* Reads a line. 0: it is in `line`. 1: it is too long or has a zero byte. -1: no more input. */
+static int read_answer(char *line, size_t size)
+{
+    size_t length = 0;
+    int bad = 0;
+    for (;;) {
+        char c;
+        if (read(0, &c, 1) != 1)
+            return -1;
+        if (c == '\n')
+            break;
+        if (!c || length == size - 1)
+            bad = 1;
+        else
+            line[length++] = c;
+    }
+    line[length] = '\0';
+    return bad;
+}
+
+/* The rule for names is slopuser's: it decides, and here it is only told. */
+static int make_user(char *name, size_t size)
+{
+    for (;;) {
+        /* The account of an earlier try, also of an `add` that failed after it was made. */
+        errno = 0;
+        struct passwd *existing = getpwuid(1000);
+        if (existing) {
+            if (strlen(existing->pw_name) >= size)
+                return failed("the name of user 1000 is too long");
+            strcpy(name, existing->pw_name);
+            return 0;
+        }
+        if (errno)
+            return failed("the list of accounts cannot be read");
+        if (fprintf(stderr, "Your user name can have letters, digits, '.', '_' and '-', but no '.' or '-' "
+                    "at the start.\nSlopinux setup - new username: ") < 0)
+            return -1;
+        int answer = read_answer(name, size);
+        if (answer < 0)
+            return failed("there was no answer");
+        if (answer || !name[0]) {
+            if (fprintf(stderr, "%s\n", answer ? "This name cannot be used." : "The name is empty.") < 0)
+                return -1;
+            continue;
+        }
+        int refused = run((char *[]){"/bin/slopuser", "add", name, NULL});
+        if (refused < 0)
+            return failed("/bin/slopuser did not run");
+        if (!refused)
+            return 0;
+        if (fprintf(stderr, "The user was not added. Choose another name.\n") < 0)
+            return -1;
+    }
+}
+
+static int set_password(char *name)
+{
+    for (;;) {
+        char enter[2];
+        if (fprintf(stderr, "Set password for %s\n", name) < 0)
+            return -1;
+        int refused = run((char *[]){"/bin/passwd", name, NULL});
+        if (refused < 0)
+            return failed("/bin/passwd did not run");
+        if (!refused)
+            return 0;
+        /* passwd fails also when nobody can answer. Reading here ends the setup then. */
+        if (fprintf(stderr, "The password was not set. Press Enter to try again: ") < 0)
+            return -1;
+        if (read_answer(enter, sizeof enter) < 0)
+            return failed("there was no answer");
+    }
 }
 
 static int setup(void)
 {
-    char name[33];
-    errno = 0;
-    struct passwd *existing = getpwuid(1000);
-    if (existing) {
-        if (strlen(existing->pw_name) >= sizeof name)
-            return -1;
-        strcpy(name, existing->pw_name);
-    } else {
-        if (errno || fprintf(stderr, "Slopinux setup - new username: ") < 0)
-            return -1;
-        size_t i = 0;
-        for (;;) {
-            char c;
-            if (read(0, &c, 1) != 1)
-                return -1;
-            if (c == '\n')
-                break;
-            if (i == sizeof name - 1 || !((c >= 'a' && c <= 'z') ||
-                (i && (c == '_' || (c >= '0' && c <= '9')))))
-                return -1;
-            name[i++] = c;
-        }
-        name[i] = '\0';
-        if (!i || run((char *[]){"/bin/slopuser", "add", name, NULL}))
-            return -1;
-    }
-    if (fprintf(stderr, "Set password for %s\n", name) < 0 ||
-        run((char *[]){"/bin/passwd", name, NULL}) ||
-        fprintf(stderr, "Set password for root\n") < 0 ||
-        run((char *[]){"/bin/passwd", "root", NULL}))
+    char name[257];     /* the longest name that slopuser takes */
+    if (make_user(name, sizeof name) || set_password(name) || set_password("root"))
         return -1;
     sync();
     if (rename("/bin/slopinit", "/init"))
-        return -1;
+        return failed("/bin/slopinit cannot become /init");
     sync();
-    return execve("/init", (char *[]){"/init", NULL}, (char *[]){NULL});
+    (void)execve("/init", (char *[]){"/init", NULL}, (char *[]){NULL});
+    return failed("/init did not start");
 }
 
 int main(void)
