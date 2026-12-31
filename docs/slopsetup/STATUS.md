@@ -26,8 +26,6 @@ None recorded besides *Known problems* above.
 
 ## Next tasks
 
-1. The first release from this repository, 0.1.0. An owner sets the tag, signs the package and publishes it in
-   `dev` and then in `core`, which has the same program under its old name, `stage10-firstboot` (D-279). The
-   first image locks need the new name there.
-2. In Slopinux/slopinux, take the program from its package, and then remove the copy there
-   ([the steps](https://github.com/Slopinux/slopinux/blob/main/docs/DECENTRALIZATION.md#moving-a-component)).
+1. The release 0.1.1 with the changes since 0.1.0. Its recipe takes the C library from the package `sloplibc`, and it is made with
+   SDK 5 ([D-288](https://github.com/Slopinux/slopinux/blob/main/docs/DECISIONS.md)). An owner sets the tag, signs the package and
+   publishes it in `dev` and `core`, which have 0.1.0.

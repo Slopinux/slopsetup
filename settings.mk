@@ -1,7 +1,7 @@
 # What sdk/component.mk has to know about slopsetup.
 
 # The version of the next release, only here: slopsetup does not print one.
-RELEASE_VERSION   := 0.1.0
+RELEASE_VERSION   := 0.1.1
 RELEASE_PROGRAMS  := slopsetup
 RELEASE_DIRECTORY := libexec
 RELEASE_SOURCES   := LICENSE $(wildcard slopsetup/*.[ch])
